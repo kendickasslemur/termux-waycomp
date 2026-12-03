@@ -123,7 +123,7 @@ add_executable(waycomp_core_tests
     tests/test_core.c
     src/vk_ahb_bridge.c
 )
-target_compile_options(waycomp_core_tests PRIVATE -Wall -Wextra -Werror)
+target_compile_options(waycomp_core_tests PRIVATE -UNDEBUG -Wall -Wextra -Werror)
 target_link_libraries(waycomp_core_tests PRIVATE waycomp_core)
 if(ANDROID)
     target_link_libraries(waycomp_core_tests PRIVATE android nativewindow vulkan log)
