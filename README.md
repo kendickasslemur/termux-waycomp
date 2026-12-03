@@ -25,6 +25,8 @@ Pushing to GitHub (or triggering **Workflow Dispatch**) runs `.github/workflows/
 
 See [`docs/INSTALL.md`](docs/INSTALL.md) for step-by-step installation and phone launch instructions.
 
+The Android app's settings screen (fullscreen, orientation, keep-screen-on, and the configurable extra keys bar) is described in [`docs/ANDROID_UI.md`](docs/ANDROID_UI.md). The virtual cursor and touch modes are not implemented yet.
+
 ## License
 - `termux-waycomp/` core C11 infrastructure: **MIT**
 - `android/` Android host application: **Apache-2.0**

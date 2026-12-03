@@ -97,6 +97,9 @@ This document gives any AI coding agent or systems engineer **complete context t
 - `app/src/main/java/com/termux/waycomp/WaycompSurfaceView.java` — `SurfaceHolder.Callback`, `Choreographer.FrameCallback`, multi-touch, mouse hover/scroll/buttons, captured relative pointer, `InputConnection` soft-keyboard typing + 3-finger tap IME toggle, key dispatch.
 - `app/src/main/java/com/termux/waycomp/WaycompService.java` — Sticky foreground service + abstract `LocalServerSocket("termux-waycomp-host")` multi-threaded IPC acceptor.
 - `app/src/main/java/com/termux/waycomp/InputDispatcher.java` — Android `KeyEvent` + ASCII char -> Linux evdev keycode mapper.
+- `app/src/main/java/com/termux/waycomp/settings/` — `WaycompSettings` (typed SharedPreferences `waycomp_settings`, single source of defaults) and `SettingsActivity` (framework `PreferenceFragment`, XML at `res/xml/waycomp_preferences.xml`). `MainActivity.applySettings()` re-applies fullscreen, orientation, keep-screen-on, and extra keys on every `onResume`.
+- `app/src/main/java/com/termux/waycomp/extrakeys/` — `ExtraKeySpec` (pure-Java key-name table and layout parser, Android-free, JVM-tested) and `ExtraKeysBar` (latching CTRL/ALT/SHIFT row; sends through `WaycompSurfaceView.sendKey()` -> existing `nativeSendKeyEvent`).
+- `app/src/test/java/` — JVM unit tests (JUnit 4), run in CI by `gradle testDebugUnitTest`. Android-free logic only.
 
 ### `docs/`
 - `ARCHITECTURE.md` — Feasibility analysis, 3-tier topology, trade-offs, licensing, Milestones 1–9.

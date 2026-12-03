@@ -5,13 +5,23 @@ import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.ActivityInfo;
 import android.content.res.Configuration;
 import android.os.Bundle;
 import android.view.View;
+import android.view.WindowManager;
+import android.widget.LinearLayout;
+
+import com.termux.waycomp.extrakeys.ExtraKeysBar;
+import com.termux.waycomp.settings.SettingsActivity;
+import com.termux.waycomp.settings.WaycompSettings;
+
 import java.nio.charset.StandardCharsets;
 
 public final class MainActivity extends Activity {
     private WaycompSurfaceView surfaceView;
+    private ExtraKeysBar extraKeysBar;
+    private WaycompSettings settings;
     private String lastSyncedClip = "";
 
     static {
@@ -21,12 +31,37 @@ public final class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        settings = new WaycompSettings(this);
+
         surfaceView = new WaycompSurfaceView(this);
-        setContentView(surfaceView);
+        extraKeysBar = new ExtraKeysBar(this,
+                (evdev, state, meta) -> surfaceView.sendKey(evdev, state, meta),
+                () -> startActivity(new Intent(this, SettingsActivity.class)));
+
+        // The desktop takes all remaining height; the bar sits below it and never overlays it.
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.addView(surfaceView, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
+        root.addView(extraKeysBar, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        setContentView(root);
 
         nativeRegisterActivity();
         startForegroundService(new Intent(this, WaycompService.class));
-        applyImmersiveFullscreen();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        applySettings();
+    }
+
+    @Override
+    protected void onPause() {
+        // Modifiers latched on the bar must not stay held down while the app is in the background.
+        extraKeysBar.releaseLatched();
+        super.onPause();
     }
 
     @Override
@@ -54,6 +89,36 @@ public final class MainActivity extends Activity {
         if (surfaceView != null) {
             surfaceView.notifyDisplayMetrics();
         }
+    }
+
+    /** Re-reads persisted settings and applies each one to the running window. */
+    private void applySettings() {
+        if (settings.isFullscreen()) {
+            applyImmersiveFullscreen();
+        } else {
+            getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_VISIBLE);
+        }
+
+        switch (settings.getOrientation()) {
+            case WaycompSettings.ORIENTATION_PORTRAIT:
+                setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
+                break;
+            case WaycompSettings.ORIENTATION_LANDSCAPE:
+                setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE);
+                break;
+            default:
+                setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
+                break;
+        }
+
+        if (settings.isKeepScreenOn()) {
+            getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        } else {
+            getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        }
+
+        extraKeysBar.setKeys(settings.getExtraKeys().keys);
+        extraKeysBar.setKeysVisible(settings.isExtraKeysVisible());
     }
 
     private void applyImmersiveFullscreen() {

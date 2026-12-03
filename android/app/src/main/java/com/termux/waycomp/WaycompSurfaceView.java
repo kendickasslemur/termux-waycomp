@@ -304,6 +304,14 @@ public final class WaycompSurfaceView extends SurfaceView
         return true;
     }
 
+    /**
+     * Sends a key transition from on-screen controls (the extra-keys bar) through the same
+     * native path as hardware keys. {@code state} is 1 for press and 0 for release.
+     */
+    public void sendKey(int evdevKeycode, int state, int metaState) {
+        nativeSendKeyEvent((int) SystemClock.uptimeMillis(), evdevKeycode, state, metaState);
+    }
+
     private native boolean nativeInitSurfaceControl(Surface surface);
     private native void nativeDestroySurfaceControl();
     private native void nativeSendOutputConfig(

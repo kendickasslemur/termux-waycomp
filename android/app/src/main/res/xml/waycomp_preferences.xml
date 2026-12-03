@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <PreferenceCategory android:title="Display">
+        <SwitchPreference
+            android:key="fullscreen"
+            android:title="Fullscreen"
+            android:summary="Hide the Android status and navigation bars while the desktop is shown"
+            android:defaultValue="true" />
+        <ListPreference
+            android:key="orientation"
+            android:title="Screen orientation"
+            android:entries="@array/orientation_labels"
+            android:entryValues="@array/orientation_values"
+            android:defaultValue="auto"
+            android:summary="%s" />
+        <SwitchPreference
+            android:key="keep_screen_on"
+            android:title="Keep screen on"
+            android:summary="Prevent the screen from sleeping while the app is open"
+            android:defaultValue="false" />
+    </PreferenceCategory>
+
+    <PreferenceCategory android:title="Extra keys">
+        <SwitchPreference
+            android:key="extra_keys_visible"
+            android:title="Show extra keys bar"
+            android:summary="Keys such as Esc, Tab, Ctrl and the arrows, shown below the desktop"
+            android:defaultValue="true" />
+        <EditTextPreference
+            android:key="extra_keys_config"
+            android:title="Extra keys layout"
+            android:summary="Comma-separated key names, in order. Example: ESC,TAB,CTRL,ALT,UP,DOWN"
+            android:defaultValue="ESC,TAB,CTRL,ALT,SHIFT,HOME,UP,END,PGUP,LEFT,DOWN,RIGHT,PGDN,INS,DEL" />
+    </PreferenceCategory>
+
+    <PreferenceCategory android:title="Reset">
+        <Preference
+            android:key="reset_defaults"
+            android:title="Restore defaults"
+            android:summary="Reset every setting on this screen to its default value" />
+    </PreferenceCategory>
+
+</PreferenceScreen>

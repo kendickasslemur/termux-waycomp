@@ -43,3 +43,8 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 }
+
+dependencies {
+    // Test-only: JVM unit tests for Android-free logic (see src/test/java). Not packaged in the APK.
+    testImplementation("junit:junit:4.13.2")
+}
