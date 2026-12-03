@@ -61,7 +61,7 @@ jobs:
       - name: Install Host Cross-Build Tools & Wayland Protocols
         run: |
           sudo apt-get update
-          sudo apt-get install -y meson ninja-build pkg-config wayland-protocols libwayland-bin libwayland-dev make curl xz-utils
+          sudo apt-get install -y meson ninja-build pkg-config wayland-protocols libwayland-bin libwayland-dev libexpat1-dev make curl xz-utils
       - uses: android-actions/setup-android@v4
         with:
           packages: platform-tools
@@ -91,6 +91,20 @@ jobs:
 
           curl -fsSL https://gitlab.freedesktop.org/wayland/wayland/-/releases/1.23.0/downloads/wayland-1.23.0.tar.xz -o /tmp/wayland.tar.xz
           tar -xJf /tmp/wayland.tar.xz -C /tmp
+
+          # Build the matching native Wayland 1.23.0 scanner.
+          meson setup /tmp/wayland-host-build /tmp/wayland-1.23.0 \
+            --prefix=/tmp/wayland-host \
+            --libdir=lib \
+            -Dscanner=true \
+            -Dlibraries=false \
+            -Dtests=false \
+            -Ddocumentation=false \
+            -Ddtd_validation=false
+          ninja -C /tmp/wayland-host-build
+          ninja -C /tmp/wayland-host-build install
+          export PKG_CONFIG_PATH="/tmp/wayland-host/lib/pkgconfig"
+
           printf '%s\n' \
             "[binaries]" \
             "c = '$TOOLCHAIN/bin/aarch64-linux-android29-clang'" \
@@ -98,7 +112,7 @@ jobs:
             "ar = '$TOOLCHAIN/bin/llvm-ar'" \
             "strip = '$TOOLCHAIN/bin/llvm-strip'" \
             "pkg-config = 'pkg-config'" \
-            "wayland-scanner = '/usr/bin/wayland-scanner'" \
+            "wayland-scanner = '/tmp/wayland-host/bin/wayland-scanner'" \
             "" \
             "[properties]" \
             "pkg_config_libdir = ['$PREFIX/lib/pkgconfig']" \
