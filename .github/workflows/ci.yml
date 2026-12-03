@@ -61,7 +61,7 @@ jobs:
       - name: Install Host Cross-Build Tools & Wayland Protocols
         run: |
           sudo apt-get update
-          sudo apt-get install -y meson ninja-build pkg-config wayland-protocols libwayland-bin make curl xz-utils
+          sudo apt-get install -y meson ninja-build pkg-config wayland-protocols libwayland-bin libwayland-dev make curl xz-utils
       - uses: android-actions/setup-android@v4
         with:
           packages: platform-tools
@@ -100,13 +100,15 @@ jobs:
             "pkg-config = 'pkg-config'" \
             "wayland-scanner = '/usr/bin/wayland-scanner'" \
             "" \
+            "[properties]" \
+            "pkg_config_libdir = ['$PREFIX/lib/pkgconfig']" \
+            "" \
             "[host_machine]" \
             "system = 'android'" \
             "cpu_family = 'aarch64'" \
             "cpu = 'aarch64'" \
             "endian = 'little'" > /tmp/ndk-cross.txt
 
-          PKG_CONFIG_LIBDIR="$PREFIX/lib/pkgconfig" \
           meson setup /tmp/wayland-build /tmp/wayland-1.23.0 \
             --cross-file /tmp/ndk-cross.txt \
             --prefix="$PREFIX" \
