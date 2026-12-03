@@ -103,6 +103,8 @@ jobs:
             -Ddtd_validation=false
           ninja -C /tmp/wayland-host-build
           ninja -C /tmp/wayland-host-build install
+          test -f /tmp/wayland-host/lib/pkgconfig/wayland-scanner.pc
+          test "$(PKG_CONFIG_LIBDIR=/tmp/wayland-host/lib/pkgconfig pkg-config --modversion wayland-scanner)" = "1.23.0"
           export PKG_CONFIG_PATH="/tmp/wayland-host/lib/pkgconfig"
 
           printf '%s\n' \
@@ -115,7 +117,7 @@ jobs:
             "wayland-scanner = '/tmp/wayland-host/bin/wayland-scanner'" \
             "" \
             "[properties]" \
-            "pkg_config_libdir = ['$PREFIX/lib/pkgconfig']" \
+            "pkg_config_libdir = ['/tmp/wayland-host/lib/pkgconfig', '$PREFIX/lib/pkgconfig']" \
             "" \
             "[host_machine]" \
             "system = 'android'" \
@@ -145,7 +147,7 @@ jobs:
             -DCMAKE_BUILD_TYPE=Release \
             -DWAYCOMP_STATIC_WAYLAND_PREFIX=/tmp/ndk-deps \
             -DWAYCOMP_PROTOCOLS_DIR=/usr/share/wayland-protocols \
-            -DWAYLAND_SCANNER=/usr/bin/wayland-scanner
+            -DWAYLAND_SCANNER=/tmp/wayland-host/bin/wayland-scanner
           "$CMAKE_BIN" --build build-android-arm64 --parallel
           grep -q "wayland-host-0" build-android-arm64/termux-waycompd
           mkdir -p dist-arm64
