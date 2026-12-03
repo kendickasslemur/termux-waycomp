@@ -1,0 +1,6 @@
+{
+  "name": "termux-waycomp Workbench",
+  "description": "Principal systems architecture, protocol boundary matrix, GPU buffer-sharing simulator, and native Android/Termux source explorer for termux-waycomp.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

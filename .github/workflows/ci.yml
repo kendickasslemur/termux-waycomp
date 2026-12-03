@@ -1,0 +1,179 @@
+name: termux-waycomp CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  c11-core-sanitizers:
+    name: C11 Core & Linux Host (ASan + UBSan + TSan)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Linux Wayland & Vulkan Dev Headers
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake ninja-build pkg-config libwayland-dev wayland-protocols libvulkan-dev
+      - name: Build & Test with ASan + UBSan
+        run: |
+          gcc -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined -g -Itermux-waycomp/include \
+            termux-waycomp/src/ipc_wire.c \
+            termux-waycomp/src/drm_virt.c \
+            termux-waycomp/src/damage_ring.c \
+            termux-waycomp/src/diag_counters.c \
+            termux-waycomp/src/wl_surface_state.c \
+            termux-waycomp/src/dmabuf_validator.c \
+            termux-waycomp/src/vk_ahb_bridge.c \
+            termux-waycomp/tests/test_core.c -lpthread -o /tmp/test_core_asan
+          /tmp/test_core_asan
+      - name: Build & Test with ThreadSanitizer (TSan)
+        run: |
+          gcc -std=c11 -Wall -Wextra -Werror -fsanitize=thread -g -Itermux-waycomp/include \
+            termux-waycomp/src/ipc_wire.c \
+            termux-waycomp/src/drm_virt.c \
+            termux-waycomp/src/damage_ring.c \
+            termux-waycomp/src/diag_counters.c \
+            termux-waycomp/src/wl_surface_state.c \
+            termux-waycomp/src/dmabuf_validator.c \
+            termux-waycomp/src/vk_ahb_bridge.c \
+            termux-waycomp/tests/test_core.c -lpthread -o /tmp/test_core_tsan
+          /tmp/test_core_tsan
+      - name: Check Launcher Script Syntax
+        run: sh -n termux-waycomp/scripts/termux-waycomp-proot-env.sh
+      - name: Build Termux Daemon & CLI with Wayland Headers
+        run: |
+          cmake -S termux-waycomp -B build-linux -G Ninja
+          cmake --build build-linux
+          ctest --test-dir build-linux --output-on-failure
+      - uses: actions/upload-artifact@v4
+        with:
+          name: termux-waycomp-linux-x86_64
+          path: |
+            build-linux/termux-waycomp
+            build-linux/termux-waycompd
+
+  termux-arm64-ndk:
+    name: Termux Daemon & CLI (Android arm64-v8a NDK + Wayland)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Host Cross-Build Tools & Wayland Protocols
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y meson ninja-build pkg-config wayland-protocols libwayland-bin make curl xz-utils
+      - uses: android-actions/setup-android@v3
+      - name: Install Android NDK & CMake
+        run: |
+          yes | sdkmanager --licenses >/dev/null 2>&1 || true
+          sdkmanager "ndk;26.3.11579264" "cmake;3.22.1"
+      - name: Cross-Compile Static libffi + libwayland-server for arm64-v8a (API 29)
+        run: |
+          TOOLCHAIN="$ANDROID_HOME/ndk/26.3.11579264/toolchains/llvm/prebuilt/linux-x86_64"
+          PREFIX="/tmp/ndk-deps"
+          mkdir -p "$PREFIX"
+
+          curl -fsSL https://github.com/libffi/libffi/releases/download/v3.4.6/libffi-3.4.6.tar.gz -o /tmp/libffi.tar.gz
+          tar -xzf /tmp/libffi.tar.gz -C /tmp
+          (
+            cd /tmp/libffi-3.4.6
+            CC="$TOOLCHAIN/bin/aarch64-linux-android29-clang" \
+            AR="$TOOLCHAIN/bin/llvm-ar" \
+            RANLIB="$TOOLCHAIN/bin/llvm-ranlib" \
+            CFLAGS="-fPIC -O2" \
+            ./configure --host=aarch64-linux-android --prefix="$PREFIX" --libdir="$PREFIX/lib" \
+              --enable-static --disable-shared --disable-docs
+            make -j"$(nproc)"
+            make install
+          )
+
+          curl -fsSL https://gitlab.freedesktop.org/wayland/wayland/-/releases/1.23.0/downloads/wayland-1.23.0.tar.xz -o /tmp/wayland.tar.xz
+          tar -xJf /tmp/wayland.tar.xz -C /tmp
+          printf '%s\n' \
+            "[binaries]" \
+            "c = '$TOOLCHAIN/bin/aarch64-linux-android29-clang'" \
+            "cpp = '$TOOLCHAIN/bin/aarch64-linux-android29-clang++'" \
+            "ar = '$TOOLCHAIN/bin/llvm-ar'" \
+            "strip = '$TOOLCHAIN/bin/llvm-strip'" \
+            "pkg-config = 'pkg-config'" \
+            "wayland-scanner = '/usr/bin/wayland-scanner'" \
+            "" \
+            "[host_machine]" \
+            "system = 'android'" \
+            "cpu_family = 'aarch64'" \
+            "cpu = 'aarch64'" \
+            "endian = 'little'" > /tmp/ndk-cross.txt
+
+          PKG_CONFIG_LIBDIR="$PREFIX/lib/pkgconfig" \
+          meson setup /tmp/wayland-build /tmp/wayland-1.23.0 \
+            --cross-file /tmp/ndk-cross.txt \
+            --prefix="$PREFIX" \
+            --libdir=lib \
+            -Ddefault_library=static \
+            -Dlibraries=true \
+            -Dscanner=false \
+            -Dtests=false \
+            -Ddocumentation=false \
+            -Ddtd_validation=false
+          ninja -C /tmp/wayland-build
+          ninja -C /tmp/wayland-build install
+      - name: Cross-Compile termux-waycomp for Android arm64-v8a (API 29)
+        run: |
+          CMAKE_BIN="$ANDROID_HOME/cmake/3.22.1/bin/cmake"
+          "$CMAKE_BIN" -S termux-waycomp -B build-android-arm64 \
+            -DCMAKE_TOOLCHAIN_FILE="$ANDROID_HOME/ndk/26.3.11579264/build/cmake/android.toolchain.cmake" \
+            -DANDROID_ABI=arm64-v8a \
+            -DANDROID_PLATFORM=android-29 \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DWAYCOMP_STATIC_WAYLAND_PREFIX=/tmp/ndk-deps \
+            -DWAYCOMP_PROTOCOLS_DIR=/usr/share/wayland-protocols \
+            -DWAYLAND_SCANNER=/usr/bin/wayland-scanner
+          "$CMAKE_BIN" --build build-android-arm64 --parallel
+          grep -q "wayland-host-0" build-android-arm64/termux-waycompd
+          mkdir -p dist-arm64
+          cp build-android-arm64/termux-waycomp build-android-arm64/termux-waycompd dist-arm64/
+          cp termux-waycomp/scripts/termux-waycomp-proot-env.sh dist-arm64/
+          cp termux-waycomp/etc/termux-waycomp.conf dist-arm64/
+          chmod +x dist-arm64/termux-waycomp dist-arm64/termux-waycompd dist-arm64/termux-waycomp-proot-env.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: termux-waycomp-android-arm64
+          path: dist-arm64/
+
+  android-apk-ndk:
+    name: Termux:Waycomp Android APK (arm64-v8a)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - name: Install Android SDK, NDK & CMake
+        run: |
+          yes | sdkmanager --licenses >/dev/null 2>&1 || true
+          sdkmanager "platforms;android-34" "build-tools;34.0.0" "ndk;26.3.11579264" "cmake;3.22.1"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+      - name: Build Android Debug APK
+        working-directory: android
+        run: gradle assembleDebug --no-daemon --stacktrace
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TermuxWaycomp-debug-apk
+          path: android/app/build/outputs/apk/debug/*.apk
+
+  workbench-web:
+    name: Architecture Workbench (Tests & Build)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+      - run: npx tsx --test src/data/waycompModel.test.ts
+      - run: npm run lint
+      - run: npm run build
