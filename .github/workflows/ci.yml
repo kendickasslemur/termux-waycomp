@@ -105,7 +105,6 @@ jobs:
           ninja -C /tmp/wayland-host-build install
           test -f /tmp/wayland-host/lib/pkgconfig/wayland-scanner.pc
           test "$(PKG_CONFIG_LIBDIR=/tmp/wayland-host/lib/pkgconfig pkg-config --modversion wayland-scanner)" = "1.23.0"
-          export PKG_CONFIG_PATH="/tmp/wayland-host/lib/pkgconfig"
 
           printf '%s\n' \
             "[binaries]" \
@@ -117,7 +116,7 @@ jobs:
             "wayland-scanner = '/tmp/wayland-host/bin/wayland-scanner'" \
             "" \
             "[properties]" \
-            "pkg_config_libdir = ['/tmp/wayland-host/lib/pkgconfig', '$PREFIX/lib/pkgconfig']" \
+            "pkg_config_libdir = ['$PREFIX/lib/pkgconfig']" \
             "" \
             "[host_machine]" \
             "system = 'android'" \
@@ -125,8 +124,20 @@ jobs:
             "cpu = 'aarch64'" \
             "endian = 'little'" > /tmp/ndk-cross.txt
 
+          cat > /tmp/wayland-host/pkg-config-native <<'EOF'
+          #!/bin/sh
+          PKG_CONFIG_LIBDIR=/tmp/wayland-host/lib/pkgconfig exec /usr/bin/pkg-config "$@"
+          EOF
+          chmod +x /tmp/wayland-host/pkg-config-native
+
+          cat > /tmp/wayland-native.txt <<'EOF'
+          [binaries]
+          pkg-config = '/tmp/wayland-host/pkg-config-native'
+          EOF
+
           meson setup /tmp/wayland-build /tmp/wayland-1.23.0 \
             --cross-file /tmp/ndk-cross.txt \
+            --native-file /tmp/wayland-native.txt \
             --prefix="$PREFIX" \
             --libdir=lib \
             -Ddefault_library=static \
