@@ -1712,6 +1712,7 @@ static const struct zwp_confined_pointer_v1_interface k_wc_confined_ptr_iface = 
 static void wc_pc_lock(struct wl_client *client, struct wl_resource *res, uint32_t id,
                        struct wl_resource *surface, struct wl_resource *pointer,
                        struct wl_resource *region, uint32_t lifetime) {
+    (void)res;
     (void)surface; (void)pointer; (void)region; (void)lifetime;
     struct wl_resource *lres = wl_resource_create(client, &zwp_locked_pointer_v1_interface, 1, id);
     if (!lres) {
@@ -1724,6 +1725,7 @@ static void wc_pc_lock(struct wl_client *client, struct wl_resource *res, uint32
 static void wc_pc_confine(struct wl_client *client, struct wl_resource *res, uint32_t id,
                           struct wl_resource *surface, struct wl_resource *pointer,
                           struct wl_resource *region, uint32_t lifetime) {
+    (void)res;
     (void)surface; (void)pointer; (void)region; (void)lifetime;
     struct wl_resource *cres = wl_resource_create(client, &zwp_confined_pointer_v1_interface, 1, id);
     if (!cres) {
